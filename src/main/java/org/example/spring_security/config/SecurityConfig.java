@@ -25,6 +25,12 @@ public class SecurityConfig {
 
     private final UserRepository userRepository;
 
+
+    private final String[] AUTH_WHITELIST = {
+            "/h2-console/**",
+            "/css/**"
+    };
+
     /*@Bean
     public UserDetailsService userDetailsService() {
         UserBuilder users = User.withDefaultPasswordEncoder();
@@ -53,20 +59,59 @@ public class SecurityConfig {
                         .frameOptions(HeadersConfigurer.FrameOptionsConfig::disable)
                 )
                 .authorizeHttpRequests(req -> req
-                        .requestMatchers("/h2-console/**")
+                        .requestMatchers(AUTH_WHITELIST)
                         .permitAll()
                         .anyRequest()
                         .authenticated()
                 )
                 .formLogin(form->form
                         .loginPage("/login")
-                        .usernameParameter("username")
+                        .usernameParameter("email")
                         .passwordParameter("password")
                         .defaultSuccessUrl("/home", true)
-                        .permitAll());
+                        .permitAll()
+                );
 
         return http.build();
     }
+
+    @Bean
+    public CommandLineRunner initDatabase(){
+        return args -> {
+            User user = User.builder()
+                    .firstName("User")
+                    .lastName("Normal")
+                    .email("user@exemple.com")
+                    .password(passwordEncoder().encode("password"))
+                    .role(USER)
+                    .build();
+            User admin = User.builder()
+                    .firstName("Admin")
+                    .lastName("Super")
+                    .email("admin@exemple.com")
+                    .password(passwordEncoder().encode("password"))
+                    .role(ADMIN)
+                    .build();
+
+            userRepository.save(user);
+            userRepository.save(admin);
+        };
+    }
+
+
+    @Bean
+    public UserDetailsService userDetailsService() {
+        return username -> userRepository.findUserByEmail(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User with email" + username + " not found"));
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+
+
 
     /*@Bean
     public DataSource dataSource() {
@@ -98,38 +143,9 @@ public class SecurityConfig {
         return users;
     }*/
 
-    @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
-    }
 
-    @Bean
-    public CommandLineRunner initDatabase(){
-        return args -> {
-            User user = User.builder()
-                    .firstName("user")
-                    .lastName("Narmal")
-                    .email("user@example.com")
-                    .password(passwordEncoder().encode("password"))
-                    .role(USER)
-                    .build();
-            User admin = User.builder()
-                    .firstName("admin")
-                    .lastName("Narmal")
-                    .email("admin@example.com")
-                    .password(passwordEncoder().encode("password"))
-                    .role(ADMIN)
-                    .build();
 
-            userRepository.save(user);
-            userRepository.save(admin);
-        };
-    }
 
-    @Bean
-    public UserDetailsService userDetailsService() {
-        return username -> userRepository.findUserByEmail(username)
-                .orElseThrow(() -> new UsernameNotFoundException("User with email" + username + " not found"));
-    }
+
 
 }
